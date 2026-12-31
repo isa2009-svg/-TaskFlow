@@ -1,0 +1,44 @@
+﻿name: Docker Practical
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker-practical:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: 2.1 Docker Build
+        run: |
+          docker build -f Dockerfile.v1 -t my-web-app:v1 .
+          docker run -d --name taskflow -p 8080:8080 my-web-app:v1
+          curl --retry 10 --retry-connrefused -fsS http://localhost:8080/api/status
+          docker stop taskflow
+
+      - name: 2.2 Multi-stage Build
+        run: |
+          docker build -t my-web-app:v2 .
+          docker images
+
+      - name: 2.3 Docker Compose
+        run: |
+          cp .env.example .env
+          docker compose up -d --build
+          docker compose ps
+          curl --retry 10 --retry-connrefused -fsS http://localhost:8080/api/status
+          docker compose down
+
+      - name: 2.4 Scaling
+        run: |
+          docker compose -f docker-compose.yml -f docker-compose.scale.yml up -d --scale web=3
+          docker compose -f docker-compose.yml -f docker-compose.scale.yml ps
+          sleep 10
+          for i in $(seq 1 15); do
+            curl -fsS http://localhost:8080/api/status
+            echo
+          done
